@@ -221,3 +221,53 @@ test('a model with a timezone date cast can parse datetime values with a defined
             'updated_at' => '2022-12-15T01:00:00.000000Z'
         ]);
 });
+
+test('a model with a timezone date cast returns assigned date instances in the application timezone', function () {
+    setupFacade();
+
+    $model = fakeModelWithCast();
+
+    $model->test_at = Carbon::parse('2022-12-15 09:00:00', 'UTC');
+
+    expect($model->test_at->getTimezone()->getName())->toBe('Europe/Brussels');
+    expect($model->test_at->format('Y-m-d H:i:s'))->toBe('2022-12-15 10:00:00');
+    expect($model->getAttributes()['test_at'])->toBe('2022-12-15 09:00:00');
+
+    $model->test_at = new DateTimeImmutable('2022-12-15 18:00:00', new DateTimeZone('Asia/Taipei'));
+
+    expect($model->test_at->getTimezone()->getName())->toBe('Europe/Brussels');
+    expect($model->test_at->format('Y-m-d H:i:s'))->toBe('2022-12-15 11:00:00');
+});
+
+test('a model with an immutable timezone date cast returns assigned date instances in the application timezone', function () {
+    setupFacade();
+
+    $model = new class() extends Illuminate\Database\Eloquent\Model {
+        protected $casts = [
+            'test_at' => Whitecube\LaravelTimezones\Casts\ImmutableTimezonedDatetime::class,
+        ];
+
+        public function getDateFormat()
+        {
+            return 'Y-m-d H:i:s';
+        }
+    };
+
+    $model->test_at = Carbon::parse('2022-12-15 09:00:00', 'UTC');
+
+    expect($model->test_at)->toBeInstanceOf(\Carbon\CarbonImmutable::class);
+    expect($model->test_at->getTimezone()->getName())->toBe('Europe/Brussels');
+    expect($model->test_at->format('Y-m-d H:i:s'))->toBe('2022-12-15 10:00:00');
+});
+
+test('a model with a timezone date cast can parse values with a named timezone properly', function () {
+    setupFacade();
+
+    $model = fakeModelWithCast();
+
+    $model->test_at = '2022-12-15 09:00:00 Asia/Taipei';
+    expect($model->getAttributes()['test_at'])->toBe('2022-12-15 01:00:00');
+
+    $model->test_at = new DateTimeImmutable('2022-12-15 09:00:00', new DateTimeZone('Asia/Taipei'));
+    expect($model->getAttributes()['test_at'])->toBe('2022-12-15 01:00:00');
+});

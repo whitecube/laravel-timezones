@@ -7,13 +7,20 @@ use Illuminate\Contracts\Database\Eloquent\CastsAttributes;
 use Carbon\Carbon;
 use Carbon\CarbonInterface;
 use Carbon\CarbonTimeZone;
-use DateTime;
+use DateTimeInterface;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Database\Eloquent\Model;
 use Whitecube\LaravelTimezones\DatetimeParser;
 
 class TimezonedDatetime implements CastsAttributes
 {
+    /**
+     * Disable Eloquent's cast object caching: otherwise assigned date
+     * instances would be returned as-is (in their own timezone) instead
+     * of being re-created in the application's current timezone.
+     */
+    public bool $withoutObjectCaching = true;
+
     /**
      * A developer-specific format to use for string parsing.
      */
@@ -94,7 +101,7 @@ class TimezonedDatetime implements CastsAttributes
      */
     protected function hasTimezone(mixed $value): bool
     {
-        return (is_string($value) && array_key_exists('zone', date_parse($value)))
-            || (is_a($value, DateTime::class) && $value->getTimezone());
+        return (is_string($value) && isset(date_parse($value)['zone_type']))
+            || ($value instanceof DateTimeInterface && $value->getTimezone());
     }
 }
